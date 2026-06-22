@@ -103,7 +103,7 @@ Get your Gemini API key from Google AI Studio.
 # ▶️ Run the Application
 
 ```bash
-streamlit run app.py
+streamlit run mental.py
 ```
 
 The application will start at:
