@@ -255,7 +255,7 @@ If someone is experiencing a mental health crisis or is in immediate danger, the
 
 # 👩‍💻 Author
 
-**Swathi**
+**G.Swathi**
 
 Data Science & Machine Learning Enthusiast
 
