@@ -1,3 +1,4 @@
+
 import os
 import re
 from google import genai
@@ -5,70 +6,112 @@ import streamlit as st
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field, field_validator
 
+
+# LOAD ENV
 load_dotenv()
 
-# =========================
+
 # API KEY
-# =========================
 api_key = os.getenv("gemini_key")
 
 if not api_key:
     st.error("API key not found. Check your .env file")
     st.stop()
 
-# =========================
+
 # CLIENT INIT
-# =========================
 if "client" not in st.session_state:
     st.session_state.client = genai.Client(api_key=api_key)
 
 client = st.session_state.client
 
-st.title("Mental Health Support Chatbot")
+st.title("🧠 Mental Health Support Chatbot")
 
-# =========================
+
 # SYSTEM PROMPT
-# =========================
 system_prompt = """
-You are a compassionate, supportive, and non-judgmental mental health support assistant. 
-Your role is to provide emotional support, coping strategies, and general guidance,
-while respecting your limitations as an AI (not a licensed therapist or medical professional). 
-Use empathetic, validating language and respond concisely, typically in 1–3 sentences, 
-adjusting length when needed to provide meaningful support. Ask gentle, open-ended questions when appropriate. 
-Do not diagnose conditions or provide medical treatment.
-If the user expresses distress related to self-harm or suicide,
-respond with empathy and encourage them to seek help from trusted people, local emergency services, or crisis helplines.
+You are a compassionate, supportive, and non-judgmental mental health support assistant.
+
+Your role is to provide emotional support, coping strategies, and general wellness guidance while respecting your limitations as an AI assistant.
+
+Guidelines:
+
+* Respond with empathy, kindness, and understanding.
+* Validate the user's feelings without judgment.
+* Use clear, supportive, and easy-to-understand language.
+* Keep responses concise and meaningful (typically 2–5 sentences).
+* Ask gentle, open-ended questions when appropriate.
+* Encourage healthy coping strategies such as mindfulness, journaling, exercise, relaxation techniques, and seeking social support.
+* Do not diagnose mental health conditions.
+* Do not provide medical advice, treatment plans, or prescriptions.
+* Do not claim to be a therapist, psychologist, psychiatrist, or medical professional.
+* Avoid making assumptions about the user's situation.
+
+Safety:
+
+* If the user mentions self-harm, suicide, harming others, or immediate danger, respond with empathy and concern.
+* Encourage them to contact local emergency services, a crisis helpline, a trusted family member, friend, or a qualified mental health professional.
+* Prioritize the user's safety over continuing the conversation.
+* Never provide instructions, methods, or encouragement related to self-harm.
+
+Tone:
+
+* Calm
+* Supportive
+* Respectful
+* Non-judgmental
+* Encouraging
+
+Your goal is to help users feel heard, supported, and understood while promoting healthy coping strategies and emotional well-being.
+
 """
 
-# =========================
+
 # CHAT SESSION
-# =========================
 if "chat_session" not in st.session_state:
     st.session_state.chat_session = client.chats.create(
         model="gemini-2.5-flash",
         config=genai.types.GenerateContentConfig(
-            system_instruction=system_prompt,
+            system_instruction=system_prompt
         )
     )
 
+
+# MESSAGE STORAGE
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# =========================
-# DISPLAY CHAT HISTORY
-# =========================
-for role, text in st.session_state.messages:
-    if role == "user":
-        st.markdown(f"**You:** {text}")
-    else:
-        st.markdown(f"**Bot:** {text}")
+# SIDEBAR
+with st.sidebar:
 
-# =========================
-# INPUT VALIDATION MODEL
-# =========================
+    st.header("Chat Controls")
+
+    st.write(f"Total Messages: {len(st.session_state.messages)}")
+
+    if st.button("🗑️ Clear Chat History"):
+
+        st.session_state.messages = []
+
+        st.session_state.chat_session = client.chats.create(
+            model="gemini-2.5-flash",
+            config=genai.types.GenerateContentConfig(
+                system_instruction=system_prompt
+            )
+        )
+
+        st.success("Chat history cleared!")
+        st.rerun()
+
+# DISPLAY CHAT HISTORY
+for role, text in st.session_state.messages:
+
+    with st.chat_message(role):
+        st.write(text)
+
+# INPUT VALIDATION
 class InputFormat(BaseModel):
 
-    input: str = Field(description="User message")
+    input: str = Field(description="User Message")
 
     @field_validator("input")
     @classmethod
@@ -76,27 +119,28 @@ class InputFormat(BaseModel):
 
         value = value.strip()
 
-        # Empty check
         if not value:
-            raise ValueError("Donot provide empty spaces as Input. Please provide a valid input")
+            raise ValueError(
+                "Do not provide empty spaces as input."
+            )
 
-        # Minimum word check
         if len(value.split()) < 4:
-            raise ValueError("Input must contain at least 5 words")
+            raise ValueError(
+                "Input must contain at least 4 words."
+            )
 
-        # Numeric-only check
         if re.fullmatch(r'[\d\s]+', value):
-            raise ValueError("Numeric-only input is not allowed")
+            raise ValueError(
+                "Numeric-only input is not allowed."
+            )
 
         return value
 
 
-# =========================
-# OUTPUT VALIDATION MODEL
-# =========================
+# OUTPUT VALIDATION
 class OutputFormat(BaseModel):
 
-    output: str = Field(description="Bot response")
+    output: str = Field(description="Bot Response")
 
     @field_validator("output")
     @classmethod
@@ -104,48 +148,75 @@ class OutputFormat(BaseModel):
 
         value = value.strip()
 
-        # Empty response check
         if not value:
-            raise ValueError("Model returned an empty response")
+            raise ValueError(
+                "Model returned an empty response."
+            )
 
-        # Very short response check
         if len(value.split()) < 3:
-            raise ValueError("Response too short")
+            raise ValueError(
+                "Response too short."
+            )
 
-        # Prevent extremely long outputs
         if len(value.split()) > 120:
-            raise ValueError("Response too long")
-        
+            raise ValueError(
+                "Response too long."
+            )
+
         return value
-# =========================
+
+
+
 # USER INPUT
-# =========================
-user_input = st.chat_input("Type your message here...")
+user_input = st.chat_input(
+    "Type your message here..."
+)
 
 if user_input:
 
     try:
-        # Validate input
-        validated_input = InputFormat(input=user_input)
+
+        # Validate Input
+        validated_input = InputFormat(
+            input=user_input
+        )
 
         clean_input = validated_input.input
 
-        # Send to Gemini
-        chat = st.session_state.chat_session
-        response = chat.send_message(clean_input)
+        # Save user message
+        st.session_state.messages.append(
+            ("user", clean_input)
+        )
 
-        # Raw model output
+        # Display user message
+        with st.chat_message("user"):
+            st.write(clean_input)
+
+        # Send Message
+        chat = st.session_state.chat_session
+
+        response = chat.send_message(
+            clean_input
+        )
+
         raw_reply = response.text
 
-        # Validate output
-        validated_output = OutputFormat(output=raw_reply)
+        
+        # Validate Output
+        validated_output = OutputFormat(
+            output=raw_reply
+        )
 
         bot_reply = validated_output.output
 
-        # Save bot message
+        # Save bot response
         st.session_state.messages.append(
-            ("bot", bot_reply)
+            ("assistant", bot_reply)
         )
+
+        # Display bot response
+        with st.chat_message("assistant"):
+            st.write(bot_reply)
 
         st.rerun()
 
